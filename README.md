@@ -10,7 +10,7 @@ Raw 18S rRNA 37F-41F amplicon sequences are available from NCBI SRA BioProject [
 
 ## Analysis scripts
 
-Scripts are in `analysis-plotting/` and should be run in numerical order.
+Scripts are in `analysis-plotting/`:
 
 - `00_dna_filter.R` filters representative sequences and ASVs, and creates the final ASV table and FASTA file.
 - `01_taxonomic_composition.R` summarizes taxonomic composition and produces read- and ASV-based bar plots.
