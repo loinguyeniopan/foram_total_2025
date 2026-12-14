@@ -20,8 +20,4 @@ Scripts are in `analysis-plotting/` and should be run in numerical order.
 
 ## Requirements
 
-Scripts use R with `tidyverse`, `Biostrings`, `vegan`, `metagenomeSeq`, `ggplot2`, `ggrepel`, `FactoMineR`, `factoextra`, `Hmisc`, `reshape2`, `labdsv`, and `pheatmap`. Record `sessionInfo()` when reproducing an analysis so that package versions are retained with the results.
-
-## Analysis notes
-
-Technical replicates are collapsed for alpha-diversity calculations. The ecological-group thresholds in `03_fgAMBI_18_21.R` are trained on the 2018 environmental gradient and then applied to both years. The indicator analysis aligns its impact groups explicitly to the community matrix before calculation.
+Scripts use R with `tidyverse`, `Biostrings`, `vegan`, `metagenomeSeq`, `ggplot2`, `ggrepel`, `FactoMineR`, `factoextra`, `Hmisc`, `reshape2`, `labdsv`, and `pheatmap`.
