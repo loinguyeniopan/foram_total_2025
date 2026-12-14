@@ -2,6 +2,10 @@
 
 R code and analysis inputs for the manuscript *Monothalamous foraminifera are useful bioindicators for DNA-based benthic monitoring of North Sea offshore platforms*.
 
+## Associated publication
+
+Nguyen, N.-L., Frontalini, F., Bouchet, V. M. P., Cermakova, K., Merzi, T., & Pawłowski, J. (2026). *Monothalamous foraminifera are useful bioindicators for DNA-based benthic monitoring of North Sea offshore platforms*. **Marine Environmental Research, 213**, 107608. [https://doi.org/10.1016/j.marenvres.2025.107608](https://doi.org/10.1016/j.marenvres.2025.107608)
+
 Raw 18S rRNA 37F-41F amplicon sequences are available from NCBI SRA BioProject [PRJNA1291696](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1291696).
 
 ## Analysis scripts
