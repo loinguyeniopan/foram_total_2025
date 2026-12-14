@@ -21,3 +21,7 @@ Scripts are in `analysis-plotting/`:
 ## Requirements
 
 Scripts use R with `tidyverse`, `Biostrings`, `vegan`, `metagenomeSeq`, `ggplot2`, `ggrepel`, `FactoMineR`, `factoextra`, `Hmisc`, `reshape2`, `labdsv`, and `pheatmap`.
+
+## License
+
+This repository is licensed under the [GNU Affero General Public License v3.0](LICENSE).
