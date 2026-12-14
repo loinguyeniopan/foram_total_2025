@@ -1,3 +1,6 @@
+# Purpose: Filter representative 37F-41F ASVs by primer motif, putative chimera motif, length, occurrence, and read count.
+# Outputs: only_foram.csv, foram_final.csv, foram_final.fasta, and sequence-length summaries.
+
 # ============================
 # Load Required Packages
 # ============================
@@ -38,10 +41,13 @@ asv_table_filtered <- asv_table %>%
 
 write.csv(asv_table_filtered, "only_foram.csv", row.names = FALSE)
 
-# Keep ASVs with >1 occurrence across samples and ≥10 total reads
+# Keep ASVs occurring in at least two samples and with at least 10 total reads
+min_sample_occurrence <- 2
+min_total_reads <- 10
+
 df <- read.csv("only_foram.csv", header = TRUE, row.names = 1) %>%
-  .[rowSums(. > 0) > 1, ] %>%   # occurrence in more than 1 samples
-  .[rowSums(.) >= 10, ] %>%    # keep only rows with totals >= 10
+  .[rowSums(. > 0) >= min_sample_occurrence, ] %>%
+  .[rowSums(.) >= min_total_reads, ] %>%
   .[, colSums(.) > 0]           # remove samples with 0 reads
 
 write.csv(df, "foram_final.csv")
@@ -58,7 +64,7 @@ write.csv(fasta_df, "final_asv_sequences.csv", row.names = FALSE)
 
 
 # ======================
-# 3. Pre-fitering sequence analysis
+# 3. Pre-filtering sequence analysis
 # ======================
 
 # Load sequences and get lengths

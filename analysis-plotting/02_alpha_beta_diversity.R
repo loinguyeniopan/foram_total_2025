@@ -1,3 +1,6 @@
+# Purpose: Calculate alpha diversity and CSS-normalized Bray-Curtis NMDS for the offshore-platform datasets.
+# Inputs: foram_final.csv and total_metadata.csv.
+
 # ============================
 # Load libraries
 # ============================
@@ -38,58 +41,74 @@ common_rows <- intersect(rownames(com), rownames(metadata_id))
 com <- com[match(common_rows, rownames(com)), , drop = FALSE]
 metadata_id <- metadata_id[match(common_rows, rownames(metadata_id)), , drop = FALSE]
 
+# Collapse technical replicates for alpha-diversity calculations. The suffix
+# _1, _2, etc. identifies technical replicates of one station-year sample.
+collapse_replicates <- function(asv_table) {
+  sample_group <- sub("_[0-9]+$", "", colnames(asv_table))
+  as.data.frame(t(rowsum(t(asv_table), group = sample_group, reorder = FALSE)))
+}
+
+alpha_table <- collapse_replicates(df)
+com_alpha <- t(alpha_table)
+
+metadata_alpha <- metadata_id
+metadata_alpha$sample_group <- sub("_[0-9]+$", "", rownames(metadata_alpha))
+metadata_alpha <- metadata_alpha[!duplicated(metadata_alpha$sample_group), , drop = FALSE]
+rownames(metadata_alpha) <- metadata_alpha$sample_group
+metadata_alpha <- metadata_alpha[match(rownames(com_alpha), rownames(metadata_alpha)), , drop = FALSE]
+
 
 ###############################
 # 2. Alpha diversity (rarefied)
 ##############################
 
-N <- rowSums(com)
+N <- rowSums(com_alpha)
 min_seq <- min(N, na.rm = TRUE)
 min_seq
 
 
 # rarify to smallest sample size
-rarefied_table <- rrarefy(com, sample = min_seq)
+rarefied_table <- rrarefy(com_alpha, sample = min_seq)
 
 # richness (species count) and Shannon index
 richness <- specnumber(rarefied_table)
 shannon <- diversity(rarefied_table, index = "shannon")
 
 # Add to metadata (ensure lengths match)
-metadata_id$richness <- richness[match(rownames(metadata_id), names(richness))]
-metadata_id$shannon  <- shannon[match(rownames(metadata_id), names(shannon))]
+metadata_alpha$richness <- richness[match(rownames(metadata_alpha), names(richness))]
+metadata_alpha$shannon  <- shannon[match(rownames(metadata_alpha), names(shannon))]
 
 # quick checks
-head(metadata_id)
+head(metadata_alpha)
 
 # Non-parametric tests
-kruskal.test(richness ~ year_station, data = metadata_id)
-kruskal.test(shannon ~ year_station, data = metadata_id)
+kruskal.test(richness ~ year_station, data = metadata_alpha)
+kruskal.test(shannon ~ year_station, data = metadata_alpha)
 
 
 ##################################
 # (Optional) Add a dummy row to metadata 
 # (preserve column structure)
 ##################################
-new_row <- metadata_id[1, , drop = FALSE]    
+new_row <- metadata_alpha[1, , drop = FALSE]
 new_row[,] <- NA                              
 new_row$platform <- "DANF21"
 new_row$station  <- "Z_RefSo"
 rownames(new_row) <- "Z_RefSo"
 
-metadata_id <- bind_rows(metadata_id, new_row)
+metadata_alpha <- bind_rows(metadata_alpha, new_row)
 
 # Ensure axis and platform are factors (useful for plotting)
-metadata_id$axis <- as.factor(metadata_id$axis)
-metadata_id$platform <- as.factor(metadata_id$platform)
-metadata_id$station <- as.factor(metadata_id$station)
+metadata_alpha$axis <- as.factor(metadata_alpha$axis)
+metadata_alpha$platform <- as.factor(metadata_alpha$platform)
+metadata_alpha$station <- as.factor(metadata_alpha$station)
 
 
 #######################################################
 # 3. Alpha plots, faceted by platform
 #######################################################
 
-p_rich <- ggplot(metadata_id, aes(x = station, y = richness, color = axis)) +
+p_rich <- ggplot(metadata_alpha, aes(x = station, y = richness, color = axis)) +
   geom_boxplot(alpha = 0.9, outlier.shape = NA) +
   geom_jitter(position = position_jitter(width = 0.2, height = 0), size = 1.5, alpha = 0.6) +
   theme_light() +
@@ -99,7 +118,7 @@ p_rich <- ggplot(metadata_id, aes(x = station, y = richness, color = axis)) +
 
 p_rich
 
-p_shan <- ggplot(metadata_id, aes(x = station, y = shannon, color = axis)) +
+p_shan <- ggplot(metadata_alpha, aes(x = station, y = shannon, color = axis)) +
   geom_boxplot(alpha = 0.9, outlier.shape = NA) +
   geom_jitter(position = position_jitter(width = 0.2, height = 0), size = 1.5, alpha = 0.6) +
   theme_light() +
@@ -111,14 +130,14 @@ p_shan
 
 
 # Richness and shannon vs numeric distance_D (box/point)
-p_rich_dist <- ggplot(metadata_id, aes(x = as.factor(distance_D), y = richness)) +
+p_rich_dist <- ggplot(metadata_alpha, aes(x = as.factor(distance_D), y = richness)) +
   geom_boxplot(alpha = 0.9, fill = "gray") +
   theme_light() +
   theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1)) +
   labs(x = "Distance (m)", y = "Normalized Richness") +
   facet_wrap(~ platform, scales = "free_x", labeller = label_both, ncol = 1)
 
-p_shan_dist <- ggplot(metadata_id, aes(x = as.factor(distance_D), y = shannon)) +
+p_shan_dist <- ggplot(metadata_alpha, aes(x = as.factor(distance_D), y = shannon)) +
   geom_boxplot(alpha = 0.9, fill = "gray") +
   theme_light() +
   theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1)) +
@@ -166,9 +185,9 @@ anosim_year_station <- anosim(m_com, metadata_id$year_station, distance = "bray"
 anosim_year_station
 
 
-# Select environmental variables (use safe column indices / names)
-# Adjust these indices if your metadata layout changes.
-selected_env <- metadata_id[, 17:25, drop = FALSE]
+# Select environmental variables by name rather than metadata column position.
+environmental_variables <- c("Ba", "Cr", "Cu", "Pb", "Zn", "THC", "TOM", "TOC", "Sum PAH")
+selected_env <- metadata_id[, intersect(environmental_variables, names(metadata_id)), drop = FALSE]
 # remove columns with any NA (as envfit requires complete variables)
 selected_env <- selected_env[, colSums(is.na(selected_env)) == 0, drop = FALSE]
 
@@ -217,7 +236,7 @@ p_nmds <- ggplot() +
     panel.border = element_rect(colour = "black", fill = NA, linewidth = 1.2),
     legend.key = element_blank()
   ) + 
-  geom_text_repel() +
+  geom_text_repel(data = data.scores, aes(x, y, label = samples_names), size = 3) +
   annotate("text", x = 0.4, y = -0.7,
            label = paste("Stress =", stress_value), size = 4) 
 

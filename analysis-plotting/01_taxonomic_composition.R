@@ -1,3 +1,6 @@
+# Purpose: Summarize and plot read and ASV taxonomic composition across stations and platforms.
+# Inputs: foram_final.csv, total_filter_stats.tsv, total_assigned-vsearch_80.tsv, and total_metadata.csv.
+
 # ============================
 # Load libraries
 # ============================
@@ -13,16 +16,19 @@ library(tibble)
 # ============================
 asv_table <- read.csv("foram_final.csv", header = TRUE, row.names = 1)
 
-# Create to new df and fitering
+# Create a new data frame and apply the final ASV filtering thresholds
+min_sample_occurrence <- 2
+min_total_reads <- 10
+
 df <- asv_table
-df <- df[rowSums(df > 0) > 1, ]
-df <- df[rowSums(df) >= 10, ]
+df <- df[rowSums(df > 0) >= min_sample_occurrence, ]
+df <- df[rowSums(df) >= min_total_reads, ]
 df <- df[, colSums(df) > 0]
 
 # ============================
 # 2. Filtering stats
 # ============================
-filtering <- read.table("total_fiter_stats.tsv", header = TRUE, sep = "\t")
+filtering <- read.table("total_filter_stats.tsv", header = TRUE, sep = "\t")
 
 final_reads <- colSums(df)
 final_ASV   <- apply(df, 2, function(x) sum(x > 0))
@@ -37,8 +43,8 @@ final_summary <- data.frame(
 filtering <- left_join(filtering, final_summary, by = "sample_ID")
 head(filtering)
 
-# Save the fitering as csv
-write.csv(filtering, "fiter_stats.csv", row.names = FALSE)
+# Save the filtering summary
+write.csv(filtering, "filter_stats.csv", row.names = FALSE)
 
 
 # ============================

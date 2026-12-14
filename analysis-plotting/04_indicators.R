@@ -1,3 +1,6 @@
+# Purpose: Define environmental-impact groups and identify their indicator ASVs.
+# Inputs: foram_final.csv and total_metadata.csv.
+
 ############################
 # Load required libraries
 ############################
@@ -17,10 +20,13 @@ library(vegan)
 
 asv_table <- read.csv("foram_final.csv", header = TRUE, row.names = 1)
 
-# Filter: keep ASVs occurring in >1 sample and total >= 1000
+# Filter: keep ASVs occurring in at least two samples and total >= 1000
+min_sample_occurrence <- 2
+min_total_reads <- 1000
+
 df <- asv_table
-df <- df[rowSums(df > 0) > 1, ]
-df <- df[rowSums(df) >= 1000, ]
+df <- df[rowSums(df > 0) >= min_sample_occurrence, ]
+df <- df[rowSums(df) >= min_total_reads, ]
 df <- df[, colSums(df) > 0]
 
 metadata <- read.csv("total_metadata.csv", header = TRUE, row.names = 1)
@@ -33,10 +39,10 @@ selected_env <- metadata_id %>%
   distinct(year_station, .keep_all = TRUE)
 
 rownames(selected_env) <- sub("_[1-9]$", "", rownames(selected_env))
-selected_env <- selected_env[,17:ncol(selected_env)]  # Select columns from 17 to the last column
-selected_env <- selected_env[, colSums(is.na(selected_env)) == 0]
+impact_variables <- c("Ba", "THC", "Zn", "Cu")
 selected_env <- selected_env %>%
-  select(Ba, THC, Zn, Cu)
+  select(any_of(impact_variables))
+selected_env <- selected_env[, colSums(is.na(selected_env)) == 0, drop = FALSE]
 
 # Apply log10(1 + x) transformation to all numeric columns
 selected_env_log <- selected_env %>%
@@ -76,11 +82,15 @@ fviz_pca_ind(pca_result,
              labelsize = 4) 
 
 
-# Add cluster assignments
-pca_coords$impact_level <- recode(pca_coords$cluster, 
-                                  "1" = "Moderate Impact", 
-                                  "3" = "Low Impact", 
-                                  "2" = "High Impact")
+# Assign impact labels from the standardized contamination gradient rather
+# than arbitrary k-means cluster numbers.
+environmental_stress <- rowMeans(scale(selected_env_log))
+pca_coords$environmental_stress <- environmental_stress[rownames(pca_coords)]
+cluster_stress <- tapply(pca_coords$environmental_stress, pca_coords$cluster, mean)
+impact_map <- setNames(c("Low Impact", "Moderate Impact", "High Impact"),
+                       names(sort(cluster_stress)))
+pca_coords$impact_level <- factor(impact_map[as.character(pca_coords$cluster)],
+                                  levels = c("Low Impact", "Moderate Impact", "High Impact"))
 
 fviz_pca_ind(pca_result, 
              geom = c("point", "text"),  # Show both points and labels
@@ -112,6 +122,12 @@ metaSeqObject <- newMRexperiment(ASV_read_count)
 metaSeqObject_CSS <- cumNorm(metaSeqObject, p = cumNormStatFast(metaSeqObject))
 com <- data.frame(MRcounts(metaSeqObject_CSS, norm = TRUE, log = FALSE))
 m_com <- as.matrix(t(com))  
+
+# Align impact groups explicitly with the community matrix used by indval().
+impact_table <- impact_table %>%
+  filter(sampleID %in% rownames(m_com)) %>%
+  arrange(match(sampleID, rownames(m_com)))
+stopifnot(identical(rownames(m_com), impact_table$sampleID))
 
 ########################################
 # Indicator Species Analysis (IndVal)
@@ -171,37 +187,6 @@ pheatmap(indval_matrix,
          color = color_palette)     # Use the color palette
 
 
-# add the taxonomic assignment
-
-library(pheatmap)
-
-# Perform hierarchical clustering on the 'IndVal_Value' matrix
-# Convert the data to a matrix (optional if it's not already in matrix format)
-# Set 'ASV' as row names and remove it as a column
-
-filtered_indval <- read.csv("indval.csv", header = TRUE, row.names = 1)
-
-rownames(filtered_indval) <- filtered_indval$ASV
-filtered_indval <- filtered_indval[, -1]  # Remove the 'ASV' column
-
-indval_matrix <- as.matrix(filtered_indval)
-
-# Perform clustering
-row_clust <- hclust(dist(indval_matrix))  # Cluster rows (ASVs)
-
-# Generate the color palette
-mycols <- rev(c("red4", "red2", "tomato2", "orange", "gold1", "forestgreen"))
-color_palette <- colorRampPalette(mycols)(100)  # Generate a color palette with 100 colors
-
-# Plot heatmap
-pheatmap(indval_matrix, 
-         cluster_rows = row_clust,  # Cluster rows
-         border_color = NA,
-         cluster_cols = F,       # Optionally, cluster columns
-         scale = "none",            # Don't scale the data
-         show_rownames = TRUE,      # Show ASV names
-         show_colnames = TRUE,      # Show Impact Levels
-         color = color_palette)     # Use the color palette
 
 
 

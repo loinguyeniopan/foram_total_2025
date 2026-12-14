@@ -1,3 +1,7 @@
+# Purpose: Derive foraminiferal ecological groups from the 2018 environmental gradient and calculate fgAMBI for 2018 and 2021 samples.
+# Inputs: foram_final.csv and total_metadata.csv.
+# Note: Ecological groups are trained on the 2018 gradient and then applied to both sampling years.
+
 ############################
 # Load required libraries
 ############################
@@ -17,10 +21,13 @@ library(tidyr)
 
 asv_table <- read.csv("foram_final.csv", header = TRUE, row.names = 1)
 
-# Filter: keep ASVs occurring in >1 sample and total >= 1000
+# Filter: keep ASVs occurring in at least two samples and total >= 1000
+min_sample_occurrence <- 2
+min_total_reads <- 1000
+
 df <- asv_table
-df <- df[rowSums(df > 0) > 1, ]
-df <- df[rowSums(df) >= 1000, ]
+df <- df[rowSums(df > 0) >= min_sample_occurrence, ]
+df <- df[rowSums(df) >= min_total_reads, ]
 df <- df[, colSums(df) > 0]
 
 metadata <- read.csv("total_metadata.csv", header = TRUE, row.names = 1)
@@ -67,7 +74,8 @@ env18 <- DANF18 %>%
   distinct(year_station, .keep_all = TRUE)
 
 rownames(env18) <- sub("_[0-9]+$", "", rownames(env18))
-env18 <- env18[, 19:ncol(env18)-2]
+environmental_variables_18 <- c("Ba", "Cr", "Cu", "Pb", "Zn", "THC")
+env18 <- env18[, intersect(environmental_variables_18, names(env18)), drop = FALSE]
 env18 <- env18[, colSums(is.na(env18)) == 0]
 env18_log <- env18 %>% mutate(across(where(is.numeric), ~ log10(1 + .)))
 
@@ -183,7 +191,11 @@ compute_fgAMBI <- function(asv_avg, cor_table, platform_prefix) {
     group_by(EG, sample) %>%
     summarise(sum_value = sum(value, na.rm = TRUE), .groups = "drop")
   sum_table_wide <- sum_table %>%
-    pivot_wider(names_from = EG, values_from = sum_value)
+    pivot_wider(names_from = EG, values_from = sum_value, values_fill = 0)
+  ecological_groups <- c("EGI", "EGII", "EGIII", "EGIV", "EGV")
+  for (group in ecological_groups) {
+    if (!group %in% names(sum_table_wide)) sum_table_wide[[group]] <- 0
+  }
   sum_table_wide <- sum_table_wide %>%
     mutate(fgAMBI = (EGI*0 + EGII*1.5 + EGIII*3 + EGIV*4.5 + EGV*6))
   return(sum_table_wide)
